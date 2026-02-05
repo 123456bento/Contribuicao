@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Admin — Contribuições</title>
+    <style>
+        :root{--bg:#f6f8fb;--card:#fff;--accent:#2b7aef;--muted:#667085}
+        body{font-family:Arial,Helvetica,sans-serif;background:var(--bg);margin:0;padding:24px}
+        .container{max-width:900px;margin:0 auto}
+        header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+        h1{font-size:20px;margin:0}
+        .card{background:var(--card);padding:14px;border-radius:10px;box-shadow:0 6px 18px rgba(18,38,63,0.06);margin-bottom:12px}
+        .grid{display:grid;grid-template-columns:1fr 320px;gap:12px}
+        .list{max-height:560px;overflow:auto}
+        .member{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;border:1px solid #eef3fb;margin-bottom:8px}
+        .avatar{width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,#dbeafe,#bfdbfe);display:flex;align-items:center;justify-content:center;font-weight:700;color:#083ea6}
+        button{background:var(--accent);color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+        button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(43,122,239,0.12)}
+        input[type=text]{padding:8px;border-radius:8px;border:1px solid #e6eefc;width:100%}
+        .small{font-size:13px;color:var(--muted)}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>Painel Admin</h1>
+                <div class="small">Adicione membros e registre contribuições.</div>
+            </div>
+            <div>
+                <button id="btnBack" class="ghost">Voltar (visão pública)</button>
+            </div>
+        </header>
+
+        <div class="grid">
+            <div>
+                <div class="card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                        <strong>Membros</strong>
+                        <div class="small">Total: <span id="total">0</span></div>
+                    </div>
+                    <div id="list" class="list"></div>
+                </div>
+            </div>
+
+            <div>
+                <div class="card">
+                    <strong>Adicionar membro</strong>
+                    <div style="margin-top:8px">
+                        <label>Nome</label>
+                        <input id="nameInput" type="text" placeholder="Ex: João" />
+                        <div style="display:flex;gap:8px;margin-top:8px">
+                            <button id="addMember">Adicionar</button>
+                            <button id="clearAll" class="ghost">Limpar tudo</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <strong>Adicionar contribuição</strong>
+                    <div style="margin-top:8px">
+                        <label>Selecionar membro</label>
+                        <select id="selectMember" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e6eefc"></select>
+                        <label style="margin-top:8px">Valor</label>
+                        <input id="amtInput" type="text" placeholder="Ex: 50.00" />
+                        <label style="margin-top:8px">Descrição</label>
+                        <input id="descInput" type="text" placeholder="Ex: Evento X" />
+                        <div style="display:flex;gap:8px;margin-top:8px">
+                            <button id="addContribution">Registrar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'contribuicoes_app_v1';
+        const listEl = document.getElementById('list');
+        const totalEl = document.getElementById('total');
+        const nameInput = document.getElementById('nameInput');
+        const addMemberBtn = document.getElementById('addMember');
+        const clearAllBtn = document.getElementById('clearAll');
+        const selectMember = document.getElementById('selectMember');
+        const amtInput = document.getElementById('amtInput');
+        const descInput = document.getElementById('descInput');
+        const addContributionBtn = document.getElementById('addContribution');
+        const btnBack = document.getElementById('btnBack');
+
+        function load(){
+            try{ const raw = localStorage.getItem(STORAGE_KEY); return raw?JSON.parse(raw):{members:[]}; }catch(e){return {members:[]};}
+        }
+        function save(state){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+        function makeId(){ return Math.random().toString(36).slice(2,9); }
+
+        function render(){
+            const state = load();
+            listEl.innerHTML = '';
+            totalEl.textContent = state.members.length;
+            selectMember.innerHTML = '';
+            state.members.forEach(m=>{
+                const el = document.createElement('div'); el.className='member';
+                el.style.display='flex'; el.style.justifyContent='space-between'; el.style.alignItems='center'; el.style.padding='10px'; el.style.border='1px solid #eef3fb'; el.style.borderRadius='8px'; el.style.marginBottom='8px';
+                el.innerHTML = '<div style="display:flex;gap:12px;align-items:center"><div class="avatar">'+m.name.slice(0,2).toUpperCase()+'</div><div><strong>'+escapeHtml(m.name)+'</strong><div class="small">Total: '+formatCurrency(totalFor(m))+'</div></div></div>';
+                const right = document.createElement('div');
+                const btn = document.createElement('button'); btn.textContent='Remover'; btn.className='ghost'; btn.style.background='transparent'; btn.style.color='var(--accent)'; btn.style.border='1px solid rgba(43,122,239,0.12)';
+                btn.addEventListener('click', ()=>{ if(!confirm('Remover membro?')) return; const s=load(); s.members = s.members.filter(x=>x.id!==m.id); save(s); render(); });
+                right.appendChild(btn);
+                el.appendChild(right);
+                listEl.appendChild(el);
+
+                const opt = document.createElement('option'); opt.value=m.id; opt.textContent=m.name; selectMember.appendChild(opt);
+            });
+        }
+
+        function totalFor(member){ return member.contributions.reduce((s,it)=>s+Number(it.amount),0); }
+        function formatCurrency(v){ const n = Number(v)||0; return n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+        function escapeHtml(s){ return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+        addMemberBtn.addEventListener('click', ()=>{
+            const name = nameInput.value.trim(); if(!name){ alert('Digite o nome'); return; }
+            const s = load(); s.members.push({ id: makeId(), name: name, contributions: [] }); save(s); nameInput.value=''; render();
+        });
+
+        clearAllBtn.addEventListener('click', ()=>{ if(!confirm('Remover todos os dados?')) return; save({members:[]}); render(); });
+
+        addContributionBtn.addEventListener('click', ()=>{
+            const mid = selectMember.value; if(!mid){ alert('Selecione um membro'); return; }
+            const amtStr = amtInput.value.trim().replace(',','.'); const amt = Number(amtStr);
+            if(Number.isNaN(amt) || amt===0){ alert('Valor inválido'); return; }
+            const desc = descInput.value.trim();
+            const s = load(); const m = s.members.find(x=>x.id===mid); if(!m){ alert('Membro não encontrado'); return; }
+            m.contributions.push({ id: makeId(), amount: amt, desc: desc, when: new Date().toISOString() }); save(s); amtInput.value=''; descInput.value=''; render();
+        });
+
+        btnBack.addEventListener('click', ()=>{ sessionStorage.removeItem('contrib_admin_auth'); location.href='contribuicoes.html'; });
+
+        // Verifica autenticação simples via sessionStorage
+        (function auth(){
+            const ok = sessionStorage.getItem('contrib_admin_auth');
+            if(!ok){
+                const pw = prompt('Senha do administrador:');
+                if(pw !== 'admin123'){ alert('Senha inválida'); location.href='contribuicoes.html'; return; }
+                sessionStorage.setItem('contrib_admin_auth','1');
+            }
+        })();
+
+        // Seed padrão se vazio
+        (function seed(){ const s = load(); if(s.members.length===0){ s.members=[{id:makeId(),name:'João',contributions:[]},{id:makeId(),name:'Maria',contributions:[]}]; save(s); } })();
+
+        render();
+    </script>
+</body>
+</html>
