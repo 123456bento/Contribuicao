@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Contribuições - Sistema</title>
+    <style>
+        :root {
+            --bg: #f6f8fb;
+            --card: #ffffff;
+            --accent: #2b7aef;
+            --muted: #667085
+        }
+
+        body {
+            font-family: Inter, Arial, Helvetica, sans-serif;
+            background: var(--bg);
+            margin: 0;
+            padding: 24px
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px
+        }
+
+        h1 {
+            font-size: 20px;
+            margin: 0
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: 13px
+        }
+
+        .card {
+            background: var(--card);
+            padding: 14px;
+            border-radius: 10px;
+            box-shadow: 0 6px 18px rgba(18, 38, 63, 0.06);
+            margin-bottom: 12px
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 8px
+        }
+
+        button {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer
+        }
+
+        button.ghost {
+            background: transparent;
+            color: var(--accent);
+            border: 1px solid rgba(43, 122, 239, 0.12)
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 12px
+        }
+
+        .list {
+            max-height: 560px;
+            overflow: auto
+        }
+
+        .member {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #eef3fb;
+            margin-bottom: 8px
+        }
+
+        .member .info {
+            display: flex;
+            gap: 12px;
+            align-items: center
+        }
+
+        .avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #083ea6
+        }
+
+        .name {
+            font-weight: 600
+        }
+
+        .small {
+            font-size: 13px;
+            color: var(--muted)
+        }
+
+        .contribs {
+            font-size: 13px;
+            color: #0b2a66
+        }
+
+        .right {
+            display: flex;
+            gap: 8px;
+            align-items: center
+        }
+
+        .log {
+            font-size: 13px;
+            color: var(--muted);
+            max-height: 240px;
+            overflow: auto;
+            margin-top: 8px
+        }
+
+        label,
+        input,
+        select {
+            font-size: 14px
+        }
+
+        input[type=text] {
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid #e6eefc;
+            width: 100%
+        }
+
+        .hidden {
+            display: none
+        }
+
+        /* modal */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center
+        }
+
+        .modal {
+            background: var(--card);
+            padding: 16px;
+            border-radius: 10px;
+            width: 320px
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>Contribuições</h1>
+                <div class="subtitle">Visitantes veem apenas os membros e suas contribuições.</div>
+            </div>
+            <div class="toolbar">
+                <button id="btnAdmin">Admin</button>
+                <button id="btnExport" class="ghost"></button>
+            </div>
+        </header>
+
+        <div class="grid">
+            <div>
+                <div class="card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                        <strong>Membros</strong>
+                        <div class="small">Total membros: <span id="totalMembers">0</span></div>
+                    </div>
+                    <div id="membersList" class="list"></div>
+                    <div class="small">Observação: apenas o gerente pode adicionar ou marcar contribuições.</div>
+                </div>
+            </div>
+
+            <div>
+                <div class="card">
+                    <strong>Detalhes</strong>
+                    <div id="details" class="log small">Selecione um membro para ver contribuições.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Visão pública: carrega e mostra membros; botão "Admin" pede senha e redireciona para admin.html
+        const STORAGE_KEY = 'contribuicoes_app_v1';
+        let state = { members: [] };
+        let currentMemberId = null;
+
+        const membersList = document.getElementById('membersList');
+        const details = document.getElementById('details');
+        const totalMembers = document.getElementById('totalMembers');
+        const btnAdmin = document.getElementById('btnAdmin');
+        const btnExport = document.getElementById('btnExport');
+
+        function load(){
+            try{ const raw = localStorage.getItem(STORAGE_KEY); if(!raw){ state={members:[]}; return; } state = JSON.parse(raw); }catch(e){ state={members:[]}; }
+        }
+
+        function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+        function makeId(){ return Math.random().toString(36).slice(2,9); }
+
+        function bind(){
+            btnAdmin.addEventListener('click', ()=>{
+                const pw = prompt('Senha do administrador:');
+                if(pw === 'admin123'){
+                    sessionStorage.setItem('contrib_admin_auth','1');
+                    location.href = 'admin.html';
+                } else { alert('Senha incorreta'); }
+            });
+            btnExport.addEventListener('click', ()=>{
+                const dataStr = JSON.stringify(state, null, 2);
+                const blob = new Blob([dataStr],{type:'application/json'});
+                const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'contribuicoes.json'; a.click(); URL.revokeObjectURL(url);
+            });
+        }
+
+        function render(){
+            membersList.innerHTML = '';
+            totalMembers.textContent = state.members.length;
+            state.members.forEach(m=>{
+                const el = document.createElement('div'); el.className='member';
+                const info = document.createElement('div'); info.className='info';
+                const avatar = document.createElement('div'); avatar.className='avatar'; avatar.textContent = m.name.slice(0,2).toUpperCase();
+                const txt = document.createElement('div');
+                const name = document.createElement('div'); name.className='name'; name.textContent = m.name;
+                const subtotal = document.createElement('div'); subtotal.className='small'; subtotal.textContent = 'Total: ' + formatCurrency(totalFor(m));
+                txt.appendChild(name); txt.appendChild(subtotal);
+                info.appendChild(avatar); info.appendChild(txt);
+
+                const right = document.createElement('div'); right.className='right';
+                const viewBtn = document.createElement('button'); viewBtn.className='ghost'; viewBtn.textContent = 'Ver';
+                viewBtn.addEventListener('click', ()=>{ showDetails(m.id); });
+                right.appendChild(viewBtn);
+                el.appendChild(info); el.appendChild(right);
+                membersList.appendChild(el);
+            });
+            if(currentMemberId){ showDetails(currentMemberId); }
+        }
+
+        function totalFor(member){ return member.contributions.reduce((s,it)=>s+Number(it.amount),0); }
+        function formatCurrency(v){ const n = Number(v)||0; return n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+        function escapeHtml(s){ return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+        function showDetails(memberId){
+            const m = state.members.find(x=>x.id===memberId);
+            currentMemberId = memberId;
+            if(!m){ details.innerHTML = 'Membro não encontrado'; return; }
+            let html = '<div style="display:flex;justify-content:space-between;align-items:center"><div><strong>'+escapeHtml(m.name)+'</strong></div><div class="contribs">'+formatCurrency(totalFor(m))+'</div></div>';
+            if(m.contributions.length===0){ html += '<div class="small" style="margin-top:8px">Sem contribuições</div>'; }
+            else{
+                html += '<div style="margin-top:8px">';
+                m.contributions.slice().reverse().forEach(c=>{
+                    html += '<div style="padding:8px;border-bottom:1px dashed #eef3fb"><div><strong>'+formatCurrency(c.amount)+'</strong> <span class="small"> - '+escapeHtml(c.desc||'')+'</span></div><div class="small">'+new Date(c.when).toLocaleString()+'</div></div>';
+                });
+                html += '</div>';
+            }
+            details.innerHTML = html;
+        }
+
+        // seed e inicialização
+        (function seed(){ load(); if(!state.members || state.members.length===0){ state.members=[{ id: makeId(), name: 'Ester', contributions: [{id:makeId(),amount:100,desc:'Entrada inicial',when:new Date().toISOString()}] },{ id: makeId(), name: 'Bento', contributions: [] }]; save(); } bind(); render(); })();
+    </script>
+</body>
+
+</html>
